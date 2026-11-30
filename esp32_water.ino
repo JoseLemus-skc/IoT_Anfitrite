@@ -513,5 +513,8 @@ void setup() {
 
 // ---------------------------------------------------------
 void loop() {
-// Puto el que lo lea
+
+  // The loop doesnt run, as every time the ESP32 goes to sleep it reruns the setup.
+  // The setup is our loop.
+  
 }
