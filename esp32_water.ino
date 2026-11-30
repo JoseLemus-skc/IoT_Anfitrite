@@ -2,45 +2,54 @@
 #include <time.h>
 #include "esp_sntp.h"
 
+// Constantes de compilacion
+// ---------------------------------------------------------
 constexpr uint32_t DEEP_SLEEP_TIME_SEC = 3590; // O 60 para tests rapidos
 constexpr size_t   MAX_OFFLINE         = 26;
 
-// ====== Tiempos ======
+const int UMBRAL_LUZ = 500; // Checar bien
+
+
+
+// Tiempos
+// ---------------------------------------------------------
+
 constexpr unsigned long INTERVALO_WIFI = 15000;
 
+// Setup reloj interno
+// ---------------------------------------------------------
 // NO TOCAR - Lowkey no se que hace esto pero el wey del tutorial lo puso asi que NO TOCAR
 constexpr time_t VALID_EPOCH = 1700000000;  
 RTC_DATA_ATTR bool offsetKnown = false;
 RTC_DATA_ATTR uint32_t relativeOffset = 0;
 // NO TOCAR
 
-// ====== WiFi ======
-const char* WIFI_SSID = "iPhone de José Manuel";
-const char* WIFI_PASS = "PsYb-MkUltra";
 
-// ====== Sensor pins ======
+
+// WiFi
+// ---------------------------------------------------------
+const char* WIFI_SSID = "";
+const char* WIFI_PASS = "";
+
+
+
+// Sensor pins
+// ---------------------------------------------------------
 #define ECHO_PIN       34    // AJ-SR04M ECHO
 #define TRIG_PIN       26    // AJ-SR04M TRIG
 #define PHOTO_PIN      35    // Photoresistor output
 
-// ====== LED pins ======
-#define LED_SUCCESS    33  // previamente LED_WIFI
-#define LED_SENSOR     32  // previamente LED_TRIGGER
+// LED pins
+// ---------------------------------------------------------
+#define LED_SUCCESS    33
+#define LED_SENSOR     32
 #define LED_ERROR      25
-#define LED_SRAM       21    // previamente LED_SRAM
+#define LED_SRAM       21
 
-// ====== Tiempos ======
 
-// ====== Estado ======
-const int UMBRAL_LUZ = 500; // Checar bien
 
-struct Measurement{
-  uint32_t timestamp;
-  int distance;
-  bool exposure;
-  bool error_flag;
-};
-
+// Ubidots date format
+// ---------------------------------------------------------
 struct DateTime{
   short minute;
   short hour;
@@ -49,6 +58,10 @@ struct DateTime{
   short year;
 };
 
+
+
+// Per cycle success tracker
+// ---------------------------------------------------------
 struct SuccessManager {
   bool WIFI_CONNECTION = false;
   bool SR04M_READ = false;
@@ -57,6 +70,19 @@ struct SuccessManager {
   bool UBIDOTS_UPLOAD = false;
 };
 
+
+
+// Measurement structure
+// ---------------------------------------------------------
+struct Measurement{
+  uint32_t timestamp;
+  int distance;
+  bool exposure;
+  bool error_flag;
+};
+
+// Queue array storage
+// ---------------------------------------------------------
 template <typename T, size_t SIZE>
 struct QueueStorage {
     T arr[SIZE];
@@ -66,8 +92,8 @@ struct QueueStorage {
     size_t count = 0;
 };
 
-// ===== Queue management =====
-
+// Queue functions
+// ---------------------------------------------------------
 template <typename T, size_t SIZE>
 class CircularQueue {
 private:
@@ -124,11 +150,14 @@ public:
     }
 };
 
-
-// ======= Offline Storage
+// Offline Storage 
+// ---------------------------------------------------------
 RTC_DATA_ATTR QueueStorage<Measurement, MAX_OFFLINE> offlineStorage;
 
-// ======== LED management
+
+
+// LED Feedback functions
+// ---------------------------------------------------------
 void turnLED(int led, int duration) {
     digitalWrite(led, HIGH);
     delay(duration);
@@ -161,6 +190,8 @@ void sensorLED(int led, bool success) {
     digitalWrite(led, LOW);
 }
 
+// LED Feedback order
+// ---------------------------------------------------------
 void userFeedback(const SuccessManager& status) {
 
     // WIFI
@@ -172,13 +203,13 @@ void userFeedback(const SuccessManager& status) {
 
     delay(500);
 
-    // SENSOR READINGS
+    // SENSOR
     sensorLED(LED_SENSOR, status.SR04M_READ);
     sensorLED(LED_SENSOR, status.PHOTORESISTOR_READ);
 
     delay(500);
 
-    // DATA PROCESSING
+    // UBIDOTS/QUEUE
     if (status.WIFI_CONNECTION) {
         blinkLED(LED_SUCCESS, 250);
         operationFeedback(status.UBIDOTS_UPLOAD);
@@ -258,7 +289,7 @@ int readDistance() {
   return (int)(averageDistance / validCount);
 }
 
-// Fotoresistor
+// Photoresistor
 // ---------------------------------------------------------
 float measurePhotoresistor() {
   
@@ -297,21 +328,7 @@ int readPhotoresistor() {
   return (averageLightLevel / validCount);
 }
 
-
-// Ubidots measurements upload
-// ---------------------------------------------------------
-bool ubidotsConnection(const Measurement &lectura){
-  DateTime measurementDate;
-
-  if(!timestampToGlobal(lectura.timestamp, measurementDate)){
-    return false;
-  };
-
-  return false;
-}
-
-
-// Lectura de sensores  REVISAR CAMBIO DE CLASE A STRUCT
+// Sensor input to Measurement object
 // ---------------------------------------------------------
 Measurement readMeasurement(SuccessManager& status) {
 
@@ -357,6 +374,8 @@ Measurement readMeasurement(SuccessManager& status) {
     return measurement;
 }
 
+
+
 // WiFi
 // ---------------------------------------------------------
 bool conectarWiFi() {
@@ -381,6 +400,22 @@ bool conectarWiFi() {
   WiFi.disconnect(true);      // give up: stop retrying in the background and power the radio down
   return false;
 }
+
+
+
+// Ubidots measurements upload
+// ---------------------------------------------------------
+bool ubidotsConnection(const Measurement &lectura){
+  DateTime measurementDate;
+
+  if(!timestampToGlobal(lectura.timestamp, measurementDate)){
+    return false;
+  };
+
+  return false;
+}
+
+
 
 // NO TOCAR
 bool syncClock() {
