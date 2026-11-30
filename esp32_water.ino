@@ -4,7 +4,7 @@
 
 // Compilation-time constants
 // ---------------------------------------------------------
-constexpr uint32_t DEEP_SLEEP_TIME_SEC = 3590; // O 60 para tests
+constexpr uint32_t DEEP_SLEEP_TIME_SEC = 60; // 60 para tests - 3530 para funcionamiento normal
 constexpr size_t   MAX_OFFLINE         = 26;
 
 constexpr unsigned long INTERVALO_WIFI = 15000;
@@ -28,6 +28,9 @@ RTC_DATA_ATTR uint32_t relativeOffset = 0;
 const char* WIFI_SSID = "";
 const char* WIFI_PASS = "";
 
+// UBIDOTS
+// ---------------------------------------------------------
+
 
 
 // Sensor pins
@@ -45,7 +48,7 @@ const char* WIFI_PASS = "";
 
 
 
-// Ubidots date format
+// Date format
 // ---------------------------------------------------------
 struct DateTime{
   short minute;
@@ -182,9 +185,11 @@ void operationFeedback(bool success) {
 void sensorLED(int led, bool success) {
     digitalWrite(led, HIGH);
     delay(750);
+    digitalWrite(led, LOW);
+    delay(150);
 
     operationFeedback(success);
-    digitalWrite(led, LOW);
+    delay(500);
 }
 
 // LED Feedback order
@@ -243,7 +248,7 @@ bool timestampToGlobal(uint32_t timestamp, DateTime &out) {
 
 // AJ-SR04M
 // ---------------------------------------------------------
-long measureECHO() {
+float measureECHO() {
   delayMicroseconds(6);
 
   digitalWrite(TRIG_PIN, LOW);
@@ -257,23 +262,23 @@ long measureECHO() {
 
   if (duracion == 0) return -1;
 
-  return (long)(duracion * 0.0343 / 2.0);
+  return duracion * 0.0343f / 2.0f;
 }
 
 int readDistance() {
-  long averageDistance = 0;
-  long previousDistance = -1;
-  long validCount = 0;
+  float averageDistance = 0.0f;
+  float previousDistance = -1.0f;
+  float validCount = 0;
 
   for (int i = 0; i < 5; i++) {
 
-    int currentDistance = measureECHO();
+    float currentDistance = measureECHO();
 
-    if (currentDistance <= 20.0 || currentDistance >= 700.0) {
+    if (currentDistance <= 20.0f || currentDistance >= 700.0f) {
       continue;
     }
 
-    if (previousDistance > 0.0 && abs(currentDistance - previousDistance) >= 10.0) {
+    if (previousDistance > 0.0f && fabsf(currentDistance - previousDistance) >= 10.0f) {
       continue;
     }
 
@@ -285,7 +290,7 @@ int readDistance() {
 
   if (validCount < 2) return -1;
 
-  return (int)(averageDistance / validCount);
+  return (int)lroundf(averageDistance / validCount);
 }
 
 // Photoresistor
@@ -299,19 +304,20 @@ float measurePhotoresistor() {
 }
 
 int readPhotoresistor() {
-  float averageLightLevel = 0;
-  float previousLightLevel = -1;
+  float averageLightLevel = 0.0f;
+  float previousLightLevel = -1.0f;
   int validCount = 0;
 
   for (int i = 0; i < 5; i++) {
 
     float currentLightLevel = measurePhotoresistor();
+    Serial.printf("Luz instantanea: %d\n", currentLightLevel);
 
-    if (currentLightLevel <= 0) {
+    if (currentLightLevel <= 0.0f) {
       continue;
     }
 
-    if (previousLightLevel > 0 && abs(currentLightLevel - previousLightLevel) >= (previousLightLevel*0.2)) {
+    if (previousLightLevel > 0.0f && fabsf(currentLightLevel - previousLightLevel) >= (previousLightLevel*0.2f)) {
       previousLightLevel = currentLightLevel;
       continue;
     }
@@ -324,7 +330,7 @@ int readPhotoresistor() {
 
   if (validCount < 2) return -1;
 
-  return (averageLightLevel / validCount);
+  return (int)lroundf(averageLightLevel / validCount);
 }
 
 // Sensor input to Measurement object
@@ -345,8 +351,7 @@ Measurement readMeasurement(SuccessManager& status) {
         exposure = (light > UMBRAL_LUZ);
     }
 
-    bool error = !status.SR04M_READ ||
-                 !status.PHOTORESISTOR_READ;
+    bool error = !status.SR04M_READ || !status.PHOTORESISTOR_READ;
 
     Measurement measurement = {
         currentTime,
@@ -358,17 +363,13 @@ Measurement readMeasurement(SuccessManager& status) {
     Serial.println("----------------------------");
 
     if (measurement.error_flag) {
-        Serial.println("ERROR DE LECTURA");
+        Serial.println("ERROR FLAG UP");
     }
+      
+    Serial.printf("AJ-SR04M: %d cm\n", distance);
 
-    if (status.SR04M_READ) {
-        Serial.printf("AJ-SR04M: %d cm\n", distance);
-    }
-
-    if (status.PHOTORESISTOR_READ) {
-        Serial.printf("Luz: %d\n", light);
-        Serial.printf("%s\n", exposure ? "EXPUESTO" : "NO EXPUESTO");
-    }
+    Serial.printf("Luz: %d\n", light);
+    Serial.printf("%s\n", exposure ? "EXPUESTO" : "NO EXPUESTO");
 
     return measurement;
 }
@@ -379,7 +380,7 @@ Measurement readMeasurement(SuccessManager& status) {
 // ---------------------------------------------------------
 bool conectarWiFi() {
 
-  Serial.printf("Conectando a WiFi \"%s\"...\n", WIFI_SSID);
+  // Serial.printf("Conectando a WiFi \"%s\"...\n", WIFI_SSID);
 
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 
@@ -387,16 +388,16 @@ bool conectarWiFi() {
 
   while (WiFi.status() != WL_CONNECTED && millis() - inicio < INTERVALO_WIFI) {
     delay(100);
-    Serial.print(".");
+  //   Serial.print(".");
   }
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\nWiFi conectado!");
+  //   Serial.println("\nWiFi conectado!");
     return true;
   }
 
-  Serial.println("\nTiempo de conexion agotado.");
-  WiFi.disconnect(true);      // give up: stop retrying in the background and power the radio down
+  // Serial.println("\nTiempo de conexion agotado.");
+  WiFi.disconnect(true);
   return false;
 }
 
@@ -506,6 +507,11 @@ void setup() {
   WiFi.mode(WIFI_OFF);
 
   userFeedback(status_track);
+
+  rtc_gpio_init((gpio_num_t)TRIG_PIN);
+  rtc_gpio_set_direction((gpio_num_t)TRIG_PIN, RTC_GPIO_MODE_OUTPUT_ONLY);
+  rtc_gpio_set_level((gpio_num_t)TRIG_PIN, 0);
+  rtc_gpio_hold_en((gpio_num_t)TRIG_PIN);
 
   esp_sleep_enable_timer_wakeup((uint64_t)DEEP_SLEEP_TIME_SEC * 1000000ULL);
   esp_deep_sleep_start();
