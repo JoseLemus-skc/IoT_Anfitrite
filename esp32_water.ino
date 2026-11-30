@@ -2,9 +2,9 @@
 #include <time.h>
 #include "esp_sntp.h"
 
-// Constantes de compilacion
+// Compilation-time constants
 // ---------------------------------------------------------
-constexpr uint32_t DEEP_SLEEP_TIME_SEC = 3590; // O 60 para tests rapidos
+constexpr uint32_t DEEP_SLEEP_TIME_SEC = 3590; // O 60 para tests
 constexpr size_t   MAX_OFFLINE         = 26;
 
 const int UMBRAL_LUZ = 500; // Checar bien
@@ -242,6 +242,8 @@ bool timestampToGlobal(uint32_t timestamp, DateTime &out) {
 }
 // NO TOCAR
 
+
+
 // AJ-SR04M
 // ---------------------------------------------------------
 long measureECHO() {
@@ -405,12 +407,17 @@ bool conectarWiFi() {
 
 // Ubidots measurements upload
 // ---------------------------------------------------------
-bool ubidotsConnection(const Measurement &lectura){
+bool ubidotsConnection(const Measurement &measurement){
   DateTime measurementDate;
 
-  if(!timestampToGlobal(lectura.timestamp, measurementDate)){
+  if(!timestampToGlobal(measurement.timestamp, measurementDate)){
     return false;
   };
+  
+  // Mandar atributos de measurementDate a ubidots
+  // Mandar atributos de measurement a ubidots
+
+  // Si se logro return true;
 
   return false;
 }
@@ -469,33 +476,35 @@ void setup() {
 
   Measurement current_measurement;
 
- CircularQueue<Measurement, MAX_OFFLINE> current_queue(offlineStorage);
-// ---------------------------------------------------------
+  CircularQueue<Measurement, MAX_OFFLINE> current_queue(offlineStorage);
+
+  
+  // ---------------------------------------------------------
 
   // Sensor readings
   current_measurement = readMeasurement(status_track);
   status_track.QUEUE_SUCCESS = current_queue.enqueue(current_measurement);
 
   // Sensor transmission
-
   status_track.WIFI_CONNECTION = conectarWiFi();
   
   if (WiFi.status() == WL_CONNECTED) {
-  syncClock();
+      syncClock();
 
-  Measurement temp_measurement;
-  while (!current_queue.isEmpty()) {
-    current_queue.peek(temp_measurement);
+      Measurement temp_measurement;
+      while (!current_queue.isEmpty()) {
+          current_queue.peek(temp_measurement);
 
-    status_track.UBIDOTS_UPLOAD = ubidotsConnection(temp_measurement);
+          status_track.UBIDOTS_UPLOAD = ubidotsConnection(temp_measurement);
 
-    if (status_track.UBIDOTS_UPLOAD) {
-      current_queue.dequeue();
-    } else {
-      break;
-    }
+          if (status_track.UBIDOTS_UPLOAD) {
+              current_queue.dequeue();
+          } 
+          else {
+            break;
+          }
+      }
   }
-}
   
   WiFi.mode(WIFI_OFF);
 
