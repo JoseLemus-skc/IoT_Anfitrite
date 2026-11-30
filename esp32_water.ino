@@ -7,14 +7,11 @@
 constexpr uint32_t DEEP_SLEEP_TIME_SEC = 3590; // O 60 para tests
 constexpr size_t   MAX_OFFLINE         = 26;
 
+constexpr unsigned long INTERVALO_WIFI = 15000;
+
 const int UMBRAL_LUZ = 500; // Checar bien
 
 
-
-// Tiempos
-// ---------------------------------------------------------
-
-constexpr unsigned long INTERVALO_WIFI = 15000;
 
 // Setup reloj interno
 // ---------------------------------------------------------
